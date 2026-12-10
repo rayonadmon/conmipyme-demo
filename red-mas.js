@@ -71,6 +71,7 @@ function archivoCalendario(ev) {
   const [inicio, fin] = horario(ev);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CONMIPYME Connect//ES', 'BEGIN:VEVENT', `UID:${ev.id}@conmipyme-connect`, `DTSTAMP:${sello(Date.now())}`, `DTSTART:${inicio}`, `DTEND:${fin}`, `SUMMARY:${t(ev.title)}`, `LOCATION:${t(ev.place)}`, `DESCRIPTION:${t(ev.description)}`, 'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:${t(ev.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
+const esIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const botonesCalendario = ev => new Date(ev.starts_at) < new Date() ? '' : `<button class="sec" data-ics="${ev.id}">📅 Agregar a mi calendario</button><a class="btn-sec" href="${esc(ligaGoogle(ev))}" target="_blank" rel="noopener">Google Calendar</a>`;
 
 function tarjetaEvento(ev) {
@@ -90,6 +91,19 @@ function vistaEventos() {
   return `<h1>Eventos</h1>${M.eventos.map(tarjetaEvento).join('') || vacio('📅', 'Todavía no hay eventos.')}`;
 }
 
+const METODOS = ['Mercado Pago', 'Transferencia', 'Efectivo', 'Otro'];
+function resumenPagos(ev, regs) {
+  if (!+ev.cost) return '<p class="suave">Evento sin costo.</p>';
+  const pagados = regs.filter(r => r.status === 'confirmed');
+  return `<p><span class="tag ok">Pagaron: ${pagados.length}</span> <span class="tag amb">Faltan: ${regs.length - pagados.length}</span> <span class="tag">Cobrado: ${pesos(pagados.reduce((t, r) => t + +(r.paid_amount || 0), 0))}</span></p>`;
+}
+function filaRegistro(r) {
+  let pago = '';
+  if (r.paid_at) pago = `<p class="suave">💵 ${pesos(r.paid_amount)} · ${esc(r.paid_method)}${r.paid_ref ? ' · ref. ' + esc(r.paid_ref) : ''} · ${new Date(r.paid_at).toLocaleDateString('es-MX')}</p>`;
+  else if (r.status === 'pending_payment') pago = `<label for="me-${r.id}">¿Cómo pagó?</label><select id="me-${r.id}">${METODOS.map(m => `<option>${m}</option>`).join('')}</select><label for="rf-${r.id}">Número de operación o nota (opcional)</label><input id="rf-${r.id}" maxlength="80"><button class="sec" data-pagado="${r.id}">Marcar como pagado</button>`;
+  return `<div style="border-top:1px solid var(--borde);padding:8px 0">👤 ${esc(r.attendee_name)} · ${esc(r.company_name)} ${etiqueta(REG, r.status)}${pago}</div>`;
+}
+
 function adminMas() {
   const pend = M.ops.filter(o => o.status === 'pending');
   return `<h2>Publicaciones por revisar</h2>${pend.map(o => `<div class="card"><b>${esc(o.title)}</b><p class="suave">${esc(o.companies?.name)}</p><p>${esc(o.description)}</p><label for="no-${o.id}">Nota</label><input id="no-${o.id}" maxlength="500"><div class="fila"><button data-rev="published" data-id="${o.id}">Publicar</button><button class="mal" data-rev="rejected" data-id="${o.id}">Rechazar</button></div></div>`).join('') || vacio('✅', 'Nada pendiente.')}
@@ -102,7 +116,7 @@ function adminMas() {
     ${campo('cost', 'Costo en MXN (0 si es gratis)', '0', 'type="number" required min="0" step="0.01"')}
     ${campo('pay_link', 'Liga de Mercado Pago', '', 'type="url" maxlength="200"')}
     <button>Crear evento</button></form>
-  ${M.eventos.map(ev => { const regs = M.regs.filter(r => r.event_id === ev.id && r.status !== 'cancelled'); return `<div class="card"><b>${esc(ev.title)}</b><p class="suave">${fecha(ev.starts_at)} · ${regs.length}/${ev.capacity}</p>${regs.map(r => `<p>👤 ${esc(r.attendee_name)} · ${esc(r.company_name)} ${etiqueta(REG, r.status)}${r.status === 'pending_payment' ? `<button class="sec" data-pagado="${r.id}">Ya verifiqué su pago</button>` : ''}</p>`).join('')}
+  ${M.eventos.map(ev => { const regs = M.regs.filter(r => r.event_id === ev.id && r.status !== 'cancelled'); return `<div class="card"><b>${esc(ev.title)}</b><p class="suave">${fecha(ev.starts_at)} · ${regs.length}/${ev.capacity}</p>${resumenPagos(ev, regs)}${regs.map(filaRegistro).join('')}
     <form data-form="liga"><input type="hidden" name="id" value="${ev.id}"><label>Liga de Mercado Pago<input name="pay_link" type="url" maxlength="200" value="${esc(ev.pay_link)}"></label><button class="sec">Guardar liga</button></form>
     ${ev.cancelled ? '<span class="tag mal">Cancelado</span>' : `<button class="mal" data-anular="${ev.id}">Cancelar evento</button>`}</div>`; }).join('')}`;
 }
@@ -179,6 +193,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.op) { M.op = d.op; pintar(); scrollTo(0, 0); }
+  else if (d.ics && esIos()) location.href = `${CFG.url}/rest/v1/rpc/event_ics?e=${encodeURIComponent(d.ics)}&apikey=${encodeURIComponent(CFG.clavePublica)}`;
   else if (d.ics) {
     const e = M.eventos.find(x => x.id === d.ics), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([archivoCalendario(e)], { type: 'text/calendar;charset=utf-8' })); a.download = 'evento-conmipyme.ics'; a.click();
@@ -189,7 +204,7 @@ document.addEventListener('click', ev => {
   else if (d.cerrar) intentar(async () => { await rpc('close_opportunity', { o: d.cerrar }); await refrescar('Publicación cerrada.'); });
   else if (d.rev) intentar(async () => { await rpc('review_opportunity', { o: d.id, decision: d.rev, reason: $('#no-' + d.id).value.trim() }); await refrescar('Decisión guardada.'); });
   else if (d.cancelar) intentar(async () => { await rpc('cancel_registration', { e: d.cancelar }); await refrescar('Registro cancelado.'); });
-  else if (d.pagado) intentar(async () => { await rpc('confirm_payment', { r: d.pagado }); await refrescar('Pago confirmado.'); });
+  else if (d.pagado) intentar(async () => { await rpc('confirm_payment', { r: d.pagado, method: $('#me-' + d.pagado).value, reference: $('#rf-' + d.pagado).value.trim() }); await refrescar('Pago registrado.'); });
   else if (d.anular && confirm('¿Cancelar este evento?')) intentar(async () => { await pedir('/rest/v1/events?id=eq.' + d.anular, { metodo: 'PATCH', cuerpo: { cancelled: true } }); await refrescar('Evento cancelado.'); });
 });
 
