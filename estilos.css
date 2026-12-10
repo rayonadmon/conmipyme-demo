@@ -98,3 +98,11 @@ button.mp{background:#0069B4}
 .btn-sec{border:1.5px solid var(--azul);color:var(--azul);background:#fff}
 a.tag{text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .card.empresa{display:block}
+
+.redes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+a.red{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;background:var(--azul);box-shadow:0 4px 10px #0c356626}
+a.red svg{width:25px;height:25px}
+a.red.instagram{background:radial-gradient(circle at 28% 105%,#FDD35C 0,#F56040 28%,#E1306C 48%,#833AB4 72%,#405DE6 100%)}
+a.red.facebook{background:#1877F2}a.red.linkedin{background:#0A66C2}a.red.tiktok{background:#010101}
+.btn-wa svg{width:24px;height:24px}
+.sin-wa{margin-top:12px;text-align:center}

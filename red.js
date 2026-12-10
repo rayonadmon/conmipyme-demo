@@ -163,12 +163,29 @@ function vistaEmpresa() {
   <button class="sec" data-acc="salir">Cerrar sesión</button><p class="suave" style="text-align:center">🔒 ${AVISO}</p>`;
 }
 
+// Iconos de cada red, dibujados en SVG
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICONOS = {
+  whatsapp: svg('<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3.5 20.5l1.3-4.2a8.7 8.7 0 1 1 3.1 3z"/><path fill="currentColor" d="M8.9 7.6c.3-.1.7-.1.9.1l1.1 2.4c.1.2 0 .4-.1.6l-.6.7c.8 1.600 1.900 2.600 3.400 3.300l.7-.8c.2-.2.4-.2.600-.1l2.200 1.100c.2.100.2.300.1.800-.2.900-1.300 1.600-2.200 1.600-1.3 0-3.400-.7-5.200-2.500-1.600-1.600-2.600-3.500-2.500-4.800 0-1 .6-1.900 1.600-2.400z"/>'),
+  instagram: svg('<g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5.500"/><circle cx="12" cy="12" r="4.200"/></g><circle fill="currentColor" cx="17.300" cy="6.700" r="1.400"/>'),
+  facebook: svg('<path fill="currentColor" d="M13.5 22v-8.5h2.9l.5-3.5h-3.4V7.8c0-1 .4-1.8 1.9-1.8H17V2.9c-.4-.1-1.4-.2-2.5-.2-2.7 0-4.4 1.6-4.4 4.5V10H7.2v3.5h2.9V22z"/>'),
+  linkedin: svg('<path fill="currentColor" d="M4 9h3.6v12H4zM5.8 3a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.200zM10 9h3.4v1.700c.6-1 1.9-2 3.8-2 3.1 0 3.800 2 3.800 4.800V21h-3.600v-6.600c0-1.5-.3-2.700-1.9-2.700s-1.9 1.200-1.9 2.700V21H10z"/>'),
+  tiktok: svg('<path fill="currentColor" d="M13.2 2.500h3.300c.2 2.300 1.8 4.100 4.200 4.4v3.300a8 8 0 0 1-4.200-1.300v6.400a6.200 6.200 0 1 1-6.200-6.200c.3 0 .6 0 .9.1v3.400a2.900 2.900 0 1 0 2 2.7z"/>'),
+  website: svg('<g fill="none" stroke="currentColor" stroke-width="1.800"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18z"/></g>')
+};
+function redes(e) {
+  const ligas = [['website', 'Sitio web', enlace(e.website)], ...Object.entries(REDES).map(([k, r]) => [k, r[0].replace(/^\S+ /, ''), enlace(e[k], r[1])])].filter(l => l[2]);
+  return ligas.length ? `<div class="redes">${ligas.map(([k, n, u]) => `<a class="red ${k}" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ICONOS[k]}</a>`).join('')}</div>` : '';
+}
+const contactoDe = e => [].concat(e.company_contacts || [])[0] || {};
+
 function numero(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? '52' + d : d.length >= 12 && d.length <= 13 ? d : ''; }
 function botonWa(e) {
-  const n = numero(e.company_contacts?.whatsapp);
-  if (!n || e.owner === yo.id) return '';
+  const n = numero(contactoDe(e).whatsapp);
+  if (e.owner === yo.id) return '';
+  if (!n) return '<p class="suave sin-wa">Sin WhatsApp publicado</p>';
   const texto = encodeURIComponent(`Hola, vi ${e.name} en CONMIPYME Connect y me gustaría platicar contigo.`);
-  return `<a class="btn-wa" href="https://wa.me/${n}?text=${texto}" target="_blank" rel="noopener">💬 Enviar WhatsApp</a>`;
+  return `<a class="btn-wa" href="https://wa.me/${n}?text=${texto}" target="_blank" rel="noopener">${ICONOS.whatsapp} Enviar WhatsApp</a>`;
 }
 function enlace(v, base) {
   v = String(v || '').trim(); if (!v) return '';
@@ -177,7 +194,12 @@ function enlace(v, base) {
   return /^[\w.-]+$/.test(v) && base ? base + v : '';
 }
 const foto = e => `<img class="ava" data-foto="${e.has_photo ? e.id : ''}" src="logo.png" alt="">`;
-const tarjeta = e => `<div class="card empresa"><button class="abrir" data-ver="${e.id}">${foto(e)}<span><b>${esc(e.name)}</b><br><span class="suave">${esc(e.sector)} · ${esc(e.municipality)}</span><br>${esc(e.summary)}</span></button>${botonWa(e)}</div>`;
+function miWa(e) {
+  if (e.owner !== yo.id) return '';
+  const c = contactoDe(e);
+  return `<p class="suave sin-wa">${numero(c.whatsapp) && c.visible ? '✅ Es tu empresa: los demás ven tu botón de WhatsApp.' : 'Es tu empresa. Para que te escriban, agrega tu WhatsApp y marca «Mostrar mi contacto».'}</p>`;
+}
+const tarjeta = e => `<div class="card empresa"><button class="abrir" data-ver="${e.id}">${foto(e)}<span><b>${esc(e.name)}</b><br><span class="suave">${esc(e.sector)} · ${esc(e.municipality)}</span><br>${esc(e.summary)}</span></button>${redes(e)}${botonWa(e)}${miWa(e)}</div>`;
 function filtradas() {
   const q = filtro.q.toLowerCase();
   const r = lista.filter(e => (!filtro.sector || e.sector === filtro.sector) && [e.name, e.summary, e.services, e.sector, e.municipality].join(' ').toLowerCase().includes(q));
@@ -186,18 +208,17 @@ function filtradas() {
 function vistaDirectorio() {
   if (!activo() && !yo.staff) return '<h1>Directorio</h1><div class="card vacio"><span>🔒</span>Se abre cuando tu afiliación esté aprobada.</div>';
   if (ficha) {
-    const e = lista.find(x => x.id === ficha), c = e.company_contacts || {};
-    const web = enlace(e.website);
+    const e = lista.find(x => x.id === ficha), c = contactoDe(e);
     return `<button class="sec" data-ver="">← Volver</button><div class="card">${foto(e).replace('class="ava"', 'class="ava g"')}<h1>${esc(e.name)}</h1><p class="suave">${esc(e.sector)} · ${esc(e.municipality)}, ${esc(e.state)}</p><p>${esc(e.summary)}</p><p>${esc(e.services)}</p>
       ${c.contact_name ? `<p>👤 ${esc(c.contact_name)}</p>` : ''}${c.email ? `<p>✉️ ${esc(c.email)}</p>` : ''}
-      ${web ? `<a class="tag" href="${esc(web)}" target="_blank" rel="noopener">🌐 Sitio web</a>` : ''}${Object.entries(REDES).map(([k, r]) => { const u = enlace(e[k], r[1]); return u ? `<a class="tag" href="${esc(u)}" target="_blank" rel="noopener">${r[0]}</a>` : ''; }).join('')}${botonWa(e)}</div>`;
+      ${redes(e)}${botonWa(e)}${miWa(e)}</div>`;
   }
   return `<h1>Directorio</h1><input id="q" type="search" aria-label="Buscar" placeholder="Nombre, servicio o municipio" value="${esc(filtro.q)}"><label for="fs">Sector</label><select id="fs"><option value="">Todos los sectores</option>${SECTORES.map(x => `<option${filtro.sector === x ? ' selected' : ''}>${x}</option>`).join('')}</select><div id="lista" style="margin-top:12px">${filtradas()}</div>`;
 }
 function vistaAdmin() {
   const orden = ['submitted', 'approved', 'changes_requested', 'rejected', 'suspended'];
   const filas = lista.filter(e => orden.includes(e.status)).sort((a, b) => orden.indexOf(a.status) - orden.indexOf(b.status));
-  return '<h1>Solicitudes</h1>' + (filas.map(e => `<div class="card"><b>${esc(e.name)}</b> ${chip(e.status)}<p class="suave">${esc(e.sector)} · ${esc(e.municipality)}</p><p>${esc(e.summary)}</p>${e.company_contacts?.contact_name ? `<p>👤 ${esc(e.company_contacts.contact_name)} ${esc(e.company_contacts.email)}</p>` : ''}
+  return '<h1>Solicitudes</h1>' + (filas.map(e => `<div class="card"><b>${esc(e.name)}</b> ${chip(e.status)}<p class="suave">${esc(e.sector)} · ${esc(e.municipality)}</p><p>${esc(e.summary)}</p>${contactoDe(e).contact_name ? `<p>👤 ${esc(contactoDe(e).contact_name)} ${esc(contactoDe(e).email)}</p>` : ''}
     <label for="n-${e.id}">Nota para la empresa</label><input id="n-${e.id}" maxlength="500">
     <div class="fila">${e.status === 'approved' ? `<button class="mal" data-dec="suspended" data-id="${e.id}">Suspender</button>` : `<button data-dec="approved" data-id="${e.id}">Aprobar</button><button class="sec" data-dec="changes_requested" data-id="${e.id}">Pedir cambios</button><button class="mal" data-dec="rejected" data-id="${e.id}">Rechazar</button>`}</div></div>`).join('') || '<div class="card vacio">No hay solicitudes.</div>');
 }
