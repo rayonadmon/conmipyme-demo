@@ -153,7 +153,16 @@ const formulariosMas = {
 const accionesMas = {
   nueva() { M.nueva = true; pintar(); },
   volver() { M.nueva = false; M.op = null; pintar(); },
-  descargar() { $('#cred').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'credencial-conmipyme.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }); }
+  async descargar() {
+    const b = await new Promise(ok => $('#cred').toBlob(ok));
+    const f = new File([b], 'credencial-conmipyme.png', { type: 'image/png' });
+    // En la app instalada del iPhone se guarda desde el menú de compartir
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) {
+      return navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') throw e; });
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 };
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;

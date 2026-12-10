@@ -70,10 +70,18 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, archivo, extra = {}, conSes
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
-async function renovar() {
+let renovando = null;
+function renovar() {
+  return renovando ||= renovarUnaVez().finally(() => { renovando = null; });
+}
+async function renovarUnaVez() {
+  // Otra pestaña pudo haber renovado ya
+  const guardada = leerSesion();
+  if (guardada && guardada.expira - 60000 > Date.now()) { sesion = guardada; return; }
+  if (guardada) sesion = guardada;
   try {
     guardarSesion(await pedir('/auth/v1/token?grant_type=refresh_token', { metodo: 'POST', cuerpo: { refresh_token: sesion.refresh_token }, conSesion: false }));
-  } catch (e) { if (e.estado) guardarSesion(null); throw e; }
+  } catch (e) { if (e.estado === 400 || e.estado === 401 || e.estado === 403) guardarSesion(null); throw e; }
 }
 
 function mensaje(e) {
@@ -116,6 +124,11 @@ const campo = (id, rotulo, valor = '', atributos = '') => `<label for="${id}">${
 const chip = s => `<span class="tag ${ESTADOS[s][1]}">${ESTADOS[s][0]}</span>`;
 const AVISO = '<a href="aviso.html" target="_blank" rel="noopener">aviso de privacidad</a>';
 
+function guiaInstalar() {
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) return '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  return `<div class="card"><b>📲 Instala la app</b><p class="suave">${ios ? 'Toca <b>Compartir</b> y luego <b>Agregar a pantalla de inicio</b>.' : 'En el menú del navegador, elige <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.'}</p></div>`;
+}
 function vistaAcceso() {
   const t = { entrar: ['Entrar', 'Entrar'], crear: ['Crear cuenta', 'Crear cuenta'], recuperar: ['Recuperar contraseña', 'Enviar enlace'], nueva: ['Nueva contraseña', 'Guardar'] }[modo];
   return `<h1>${t[0]}</h1><form data-form="acceso" class="card">
@@ -123,7 +136,7 @@ function vistaAcceso() {
     ${modo !== 'recuperar' ? campo('clave', 'Contraseña' + (modo === 'entrar' ? '' : ' (mínimo 8 caracteres)'), '', `type="password" required ${modo === 'entrar' ? '' : 'minlength="8"'} autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}"`) : ''}
     ${modo === 'crear' ? `<label class="casilla"><input type="checkbox" required> <span>Acepto el ${AVISO} (borrador)</span></label>` : ''}
     <button>${t[1]}</button></form>
-    ${modo === 'entrar' ? '<button class="sec" data-modo="crear">Crear cuenta</button><button class="sec" data-modo="recuperar">Olvidé mi contraseña</button>' : modo === 'nueva' ? '' : '<button class="sec" data-modo="entrar">Ya tengo cuenta</button>'}`;
+    ${modo === 'entrar' ? '<button class="sec" data-modo="crear">Crear cuenta</button><button class="sec" data-modo="recuperar">Olvidé mi contraseña</button>' : modo === 'nueva' ? '' : '<button class="sec" data-modo="entrar">Ya tengo cuenta</button>'}${guiaInstalar()}`;
 }
 
 function vistaEmpresa() {
