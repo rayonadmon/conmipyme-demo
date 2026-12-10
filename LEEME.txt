@@ -1,0 +1,18 @@
+CONMIPYME Connect - DEMO (no es la app real)
+
+Abrir: doble clic en demo-conmipyme.html (se regenera con: python empaquetar.py).
+Incluye pestana Credencial con foto (sin validez; la foto queda solo en el navegador).
+"Ver como" (arriba) cambia entre las empresas A, B, C, el solicitante y el administrador.
+"Reiniciar demo" esta al final de la vista Administrador.
+
+Recorrido sugerido (5 minutos):
+1. A publica una necesidad.
+2. Administrador la aprueba.
+3. B la encuentra en Negocios y envia propuesta.
+4. C la abre y no ve la propuesta de B.
+5. A acepta: se crea la vinculacion.
+6. Solicitante envia afiliacion; Administrador la aprueba.
+
+Limites: datos ficticios guardados solo en este navegador; sin cuentas, contraseñas,
+servidor ni seguridad real (cualquiera cambia de usuario); WhatsApp y correo no se abren.
+No incluye: recuperar contraseña, fotos/logos, avisos push, catalogos, auditoria.
