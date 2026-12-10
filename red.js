@@ -1,7 +1,44 @@
 // Cuentas, afiliación y directorio sobre Supabase. Los permisos los aplica la base de datos (RLS).
 const CFG = window.CONFIG || {};
 const LLAVE = 'conmipyme-sesion';
-const SECTORES = ['Alimentos', 'Logística', 'Manufactura', 'Marketing y diseño', 'Otro'];
+const SECTORES = [
+  'Agroindustria',
+  'Alimentos y bebidas',
+  'Arquitectura e interiores',
+  'Artesanías',
+  'Automotriz',
+  'Belleza y cuidado personal',
+  'Bienes raíces',
+  'Calzado',
+  'Comercio al por mayor',
+  'Comercio al por menor',
+  'Construcción',
+  'Consultoría',
+  'Contabilidad y finanzas',
+  'Educación y capacitación',
+  'Energía y medio ambiente',
+  'Eventos y entretenimiento',
+  'Imprenta y publicidad',
+  'Joyería',
+  'Legal',
+  'Limpieza y mantenimiento',
+  'Logística y transporte',
+  'Manufactura',
+  'Marketing y diseño',
+  'Metalmecánica',
+  'Muebles y madera',
+  'Plásticos y empaques',
+  'Química y farmacéutica',
+  'Recursos humanos',
+  'Restaurantes y banquetes',
+  'Salud',
+  'Seguridad',
+  'Seguros',
+  'Tecnología y software',
+  'Textil y moda',
+  'Turismo y hospedaje',
+  'Otro',
+];
 const REDES = { instagram: ['📸 Instagram', 'https://instagram.com/'], facebook: ['👍 Facebook', 'https://facebook.com/'], linkedin: ['💼 LinkedIn', 'https://linkedin.com/in/'], tiktok: ['🎵 TikTok', 'https://tiktok.com/@'] };
 const ESTADOS = { draft: ['Sin enviar', 'amb'], submitted: ['En revisión', 'amb'], approved: ['Afiliado activo', 'ok'], changes_requested: ['Se pidieron cambios', 'amb'], rejected: ['No aprobada', 'mal'], suspended: ['Suspendida', 'mal'] };
 const $ = s => document.querySelector(s);
@@ -139,7 +176,7 @@ function vistaDirectorio() {
       ${c.contact_name ? `<p>👤 ${esc(c.contact_name)}</p>` : ''}${c.email ? `<p>✉️ ${esc(c.email)}</p>` : ''}
       ${web ? `<a class="tag" href="${esc(web)}" target="_blank" rel="noopener">🌐 Sitio web</a>` : ''}${Object.entries(REDES).map(([k, r]) => { const u = enlace(e[k], r[1]); return u ? `<a class="tag" href="${esc(u)}" target="_blank" rel="noopener">${r[0]}</a>` : ''; }).join('')}${botonWa(e)}</div>`;
   }
-  return `<h1>Directorio</h1><input id="q" type="search" aria-label="Buscar" placeholder="Nombre, servicio o municipio" value="${esc(filtro.q)}"><div class="chips">${['', ...SECTORES].map(x => `<button data-sector="${x}" aria-pressed="${filtro.sector === x}">${x || 'Todos'}</button>`).join('')}</div><div id="lista">${filtradas()}</div>`;
+  return `<h1>Directorio</h1><input id="q" type="search" aria-label="Buscar" placeholder="Nombre, servicio o municipio" value="${esc(filtro.q)}"><label for="fs">Sector</label><select id="fs"><option value="">Todos los sectores</option>${SECTORES.map(x => `<option${filtro.sector === x ? ' selected' : ''}>${x}</option>`).join('')}</select><div id="lista" style="margin-top:12px">${filtradas()}</div>`;
 }
 function vistaAdmin() {
   const orden = ['submitted', 'approved', 'changes_requested', 'rejected', 'suspended'];
@@ -244,7 +281,6 @@ document.addEventListener('click', ev => {
   else if (d.ir) intentar(() => ir(d.ir));
   else if (d.acc) intentar(acciones[d.acc]);
   else if (d.ver !== undefined) { ficha = d.ver || null; pintar(); scrollTo(0, 0); }
-  else if (d.sector !== undefined) { filtro.sector = d.sector; pintar(); }
   else if (d.dec) intentar(async () => {
     await pedir('/rest/v1/rpc/review_company', { metodo: 'POST', cuerpo: { c: d.id, decision: d.dec, reason: $('#n-' + d.id).value.trim() } });
     await ir('admin'); avisar('Decisión guardada.');
@@ -252,6 +288,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { filtro.q = ev.target.value; $('#lista').innerHTML = filtradas(); ponerFotos(); } });
 document.addEventListener('change', ev => {
+  if (ev.target.id === 'fs') { filtro.sector = ev.target.value; $('#lista').innerHTML = filtradas(); ponerFotos(); return; }
   if (ev.target.id !== 'foto') return;
   const a = ev.target.files[0]; if (!a) return;
   intentar(async () => {
