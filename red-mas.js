@@ -62,12 +62,23 @@ function vistaNegocios() {
 }
 
 const fecha = t => new Date(t).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' });
+// Los eventos no guardan hora de término: se apartan dos horas
+const sello = d => new Date(d).toISOString().replace(/[-:]|\.\d{3}/g, '');
+const horario = ev => [sello(ev.starts_at), sello(+new Date(ev.starts_at) + 72e5)];
+const ligaGoogle = ev => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: ev.title, dates: horario(ev).join('/'), location: ev.place, details: ev.description });
+function archivoCalendario(ev) {
+  const t = v => String(v || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, '\\$&');
+  const [inicio, fin] = horario(ev);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CONMIPYME Connect//ES', 'BEGIN:VEVENT', `UID:${ev.id}@conmipyme-connect`, `DTSTAMP:${sello(Date.now())}`, `DTSTART:${inicio}`, `DTEND:${fin}`, `SUMMARY:${t(ev.title)}`, `LOCATION:${t(ev.place)}`, `DESCRIPTION:${t(ev.description)}`, 'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:${t(ev.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+const botonesCalendario = ev => new Date(ev.starts_at) < new Date() ? '' : `<button class="sec" data-ics="${ev.id}">📅 Agregar a mi calendario</button><a class="btn-sec" href="${esc(ligaGoogle(ev))}" target="_blank" rel="noopener">Google Calendar</a>`;
+
 function tarjetaEvento(ev) {
   const mio = M.regs.find(r => r.event_id === ev.id && r.company_id === yo.empresa?.id && r.status !== 'cancelled');
   const tomados = M.lugares[ev.id] || 0, d = new Date(ev.starts_at), pasado = d < new Date();
   let accion;
   if (ev.cancelled) accion = '<span class="tag mal">Evento cancelado</span>';
-  else if (mio) accion = `${etiqueta(REG, mio.status)}${mio.status === 'pending_payment' ? (ligaPago(ev.pay_link) ? `<a class="btn-mp" href="${esc(ev.pay_link)}" target="_blank" rel="noopener">Pagar con Mercado Pago</a>` : '<p class="suave">La liga de pago todavía no está disponible.</p>') : ''}${mio.status === 'pending_payment' || !+ev.cost ? `<button class="sec" data-cancelar="${ev.id}">Cancelar mi registro</button>` : ''}`;
+  else if (mio) accion = `${etiqueta(REG, mio.status)}${mio.status === 'pending_payment' ? (ligaPago(ev.pay_link) ? `<a class="btn-mp" href="${esc(ev.pay_link)}" target="_blank" rel="noopener">Pagar con Mercado Pago</a>` : '<p class="suave">La liga de pago todavía no está disponible.</p>') : ''}${botonesCalendario(ev)}${mio.status === 'pending_payment' || !+ev.cost ? `<button class="sec" data-cancelar="${ev.id}">Cancelar mi registro</button>` : ''}`;
   else if (pasado) accion = '<span class="tag amb">Evento realizado</span>';
   else if (tomados >= ev.capacity) accion = '<span class="tag mal">Sin lugares</span>';
   else if (M.evento === ev.id) accion = `<form data-form="registro"><input type="hidden" name="event_id" value="${ev.id}">${campo('attendee', 'Nombre de quien asiste', yo.contacto?.contact_name, 'required minlength="2" maxlength="60"')}${campo('company', 'Empresa', yo.empresa.name, 'required minlength="2" maxlength="100"')}<button>Apartar mi lugar</button></form>`;
@@ -168,6 +179,11 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.op) { M.op = d.op; pintar(); scrollTo(0, 0); }
+  else if (d.ics) {
+    const e = M.eventos.find(x => x.id === d.ics), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([archivoCalendario(e)], { type: 'text/calendar;charset=utf-8' })); a.download = 'evento-conmipyme.ics'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
   else if (d.registrar) { M.evento = d.registrar; pintar(); }
   else if (d.prop) intentar(async () => { await rpc('decide_proposal', { p: d.id, decision: d.prop }); await refrescar('Listo.'); });
   else if (d.cerrar) intentar(async () => { await rpc('close_opportunity', { o: d.cerrar }); await refrescar('Publicación cerrada.'); });
