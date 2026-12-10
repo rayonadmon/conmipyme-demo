@@ -86,9 +86,10 @@ function tarjetaEvento(ev) {
   else accion = `<button data-registrar="${ev.id}">Registrarme</button>`;
   return `<div class="card"><div class="evento"><div class="dia"><small>${d.toLocaleString('es-MX', { month: 'short' })}</small><b>${d.getDate()}</b></div><div><b>${esc(ev.title)}</b><p class="suave">${fecha(ev.starts_at)}<br>📍 ${esc(ev.place)}</p><p>${esc(ev.description)}</p><p class="suave">${+ev.cost ? pesos(ev.cost) : 'Sin costo'} · ${Math.max(0, ev.capacity - tomados)} lugares libres</p><div class="barra"><i style="width:${Math.min(100, 100 * tomados / ev.capacity)}%"></i></div></div></div>${activo() ? accion : ''}</div>`;
 }
+const vigente = ev => !ev.cancelled && +new Date(ev.starts_at) + 72e5 > Date.now();
 function vistaEventos() {
   if (!activo() && !yo.staff) return bloqueado('Eventos');
-  return `<h1>Eventos</h1>${M.eventos.map(tarjetaEvento).join('') || vacio('📅', 'Todavía no hay eventos.')}`;
+  return `<h1>Eventos</h1>${M.eventos.filter(vigente).map(tarjetaEvento).join('') || vacio('📅', 'No hay eventos próximos.')}`;
 }
 
 const METODOS = ['Mercado Pago', 'Transferencia', 'Efectivo', 'Otro'];
@@ -116,9 +117,17 @@ function adminMas() {
     ${campo('cost', 'Costo en MXN (0 si es gratis)', '0', 'type="number" required min="0" step="0.01"')}
     ${campo('pay_link', 'Liga de Mercado Pago', '', 'type="url" maxlength="200"')}
     <button>Crear evento</button></form>
-  ${M.eventos.map(ev => { const regs = M.regs.filter(r => r.event_id === ev.id && r.status !== 'cancelled'); return `<div class="card"><b>${esc(ev.title)}</b><p class="suave">${fecha(ev.starts_at)} · ${regs.length}/${ev.capacity}</p>${resumenPagos(ev, regs)}${regs.map(filaRegistro).join('')}
+  ${M.eventos.filter(vigente).map(tarjetaAdmin).join('')}${historial()}`;
+}
+function historial() {
+  const viejos = M.eventos.filter(ev => !vigente(ev)).reverse();
+  return viejos.length ? `<details><summary class="card">🗂️ Historial: pasados y cancelados (${viejos.length})</summary>${viejos.map(tarjetaAdmin).join('')}</details>` : '';
+}
+function tarjetaAdmin(ev) {
+  const regs = M.regs.filter(r => r.event_id === ev.id && r.status !== 'cancelled');
+  return `<div class="card"><b>${esc(ev.title)}</b><p class="suave">${fecha(ev.starts_at)} · ${regs.length}/${ev.capacity}</p>${resumenPagos(ev, regs)}${regs.map(filaRegistro).join('')}
     <form data-form="liga"><input type="hidden" name="id" value="${ev.id}"><label>Liga de Mercado Pago<input name="pay_link" type="url" maxlength="200" value="${esc(ev.pay_link)}"></label><button class="sec">Guardar liga</button></form>
-    ${ev.cancelled ? '<span class="tag mal">Cancelado</span>' : `<button class="mal" data-anular="${ev.id}">Cancelar evento</button>`}</div>`; }).join('')}`;
+    ${ev.cancelled ? '<span class="tag mal">Cancelado</span>' : `<button class="mal" data-anular="${ev.id}">Cancelar evento</button>`}</div>`;
 }
 
 function vistaCredencial() {
