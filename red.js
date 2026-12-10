@@ -83,8 +83,11 @@ function mensaje(e) {
   if (/rate limit|only request this/i.test(t)) return 'Demasiados intentos. Espera unos minutos.';
   if (/not authorized/i.test(t)) return 'El servidor todavía no puede enviar correos a esta dirección.';
   if (/already registered/i.test(t)) return 'Ese correo ya tiene cuenta.';
-  if (e.codigo === 'PGRST205') return 'La base de datos todavía no está creada.';
-  if (/CONFLICT/.test(t)) return 'La solicitud ya cambió de estado. Recarga la página.';
+  if (/SOLD_OUT/.test(t)) return 'Ya no hay lugares.';
+  if (e.codigo === '23505') return 'Ya lo habías enviado.';
+  if (e.codigo === '42501') return 'No tienes permiso para hacer eso.';
+  if (e.codigo === 'PGRST205' || e.codigo === 'PGRST202') return 'La base de datos todavía no está creada.';
+  if (/CONFLICT/.test(t)) return 'Esto ya cambió de estado. Recarga la página.';
   if (/Failed to fetch/i.test(t)) return 'Sin conexión. Revisa tu internet.';
   return t;
 }
@@ -194,19 +197,23 @@ async function ponerFotos() {
 }
 function pintar() {
   const dentro = sesion && modo !== 'nueva';
-  $('#vista').innerHTML = !dentro ? vistaAcceso() : vista === 'directorio' ? vistaDirectorio() : vista === 'admin' ? vistaAdmin() : vistaEmpresa();
-  const tabs = [['empresa', '🏢', 'Mi empresa'], ['directorio', '🔎', 'Directorio'], ...(yo.staff ? [['admin', '🛡️', 'Admin']] : [])];
+  const vistas = { empresa: vistaEmpresa, directorio: vistaDirectorio, negocios: vistaNegocios, eventos: vistaEventos, credencial: vistaCredencial, admin: () => vistaAdmin() + adminMas() };
+  $('#vista').innerHTML = dentro ? vistas[vista]() : vistaAcceso();
+  const tabs = [['empresa', '🏢', 'Mi empresa'], ['directorio', '🔎', 'Directorio'], ['negocios', '🤝', 'Negocios'], ['eventos', '📅', 'Eventos'], ['credencial', '🪪', 'Credencial'], ...(yo.staff ? [['admin', '🛡️', 'Admin']] : [])];
   $('#tabs').innerHTML = dentro ? tabs.map(([v, i, n]) => `<button data-ir="${v}" ${v === vista ? 'aria-current="page"' : ''}><span>${i}</span>${n}</button>`).join('') : '';
   ponerFotos();
+  if (dentro && vista === 'credencial') dibujarCredencial();
 }
-async function ir(destino) {
+async function ir(destino, quedarse = false) {
   vista = destino; ficha = null;
+  if (!quedarse) { M.op = M.evento = null; M.nueva = false; }
   await cargarYo();
   if (vista === 'admin' || (vista === 'directorio' && (activo() || yo.staff))) {
     const todas = await pedir('/rest/v1/companies?select=*,company_contacts(*)&order=name');
     lista = vista === 'directorio' ? todas.filter(e => e.status === 'approved') : todas;
   }
-  pintar(); scrollTo(0, 0);
+  await cargarMas(vista);
+  pintar(); if (!quedarse) scrollTo(0, 0);
 }
 
 async function reducir(archivo) {
@@ -314,4 +321,3 @@ async function arrancar() {
   }
   pintar();
 }
-arrancar();
