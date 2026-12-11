@@ -150,7 +150,7 @@ function vistaEmpresa() {
     ${campo('municipality', 'Municipio', e.municipality, 'required maxlength="80"')}
     <label for="summary">Descripción breve</label><textarea id="summary" name="summary" required maxlength="160">${esc(e.summary)}</textarea>
     <label for="services">Productos y servicios</label><textarea id="services" name="services" maxlength="500">${esc(e.services)}</textarea>
-    ${campo('website', 'Sitio web (https://…)', e.website, 'type="url" pattern="https://.+" maxlength="120"')}
+    ${campo('website', 'Sitio web', e.website, 'inputmode="url" autocapitalize="none" autocorrect="off" placeholder="www.tuempresa.com" maxlength="112"')}
     ${Object.entries(REDES).map(([k, r]) => campo(k, r[0] + ' (usuario o enlace)', e[k], 'maxlength="120"')).join('')}
     <h2>Contacto</h2>
     ${campo('contact_name', 'Nombre de contacto', c.contact_name, 'maxlength="60"')}
@@ -183,6 +183,11 @@ const contactoDe = e => [].concat(e.company_contacts || [])[0] || {};
 function titulo(e) {
   const p = String(contactoDe(e).contact_name || '').trim();
   return esc(e.name) + (p && p.toLowerCase() !== e.name.trim().toLowerCase() ? ` | ${esc(p)}` : '');
+}
+// La web se guarda siempre con https://
+function web(v) {
+  v = String(v || '').trim();
+  return v && 'https://' + v.replace(/^(https?:)?\/*/i, '');
 }
 function numero(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? '52' + d : d.length >= 12 && d.length <= 13 ? d : ''; }
 function botonWa(e) {
@@ -287,6 +292,8 @@ const formularios = {
   },
   async empresa(d) {
     const datos = Object.fromEntries(['name', 'sector', 'state', 'municipality', 'summary', 'services', 'website', ...Object.keys(REDES)].map(k => [k, (d[k] || '').trim()]));
+    datos.website = web(datos.website);
+    if (datos.website && !/^https:\/\/[^\s\/?#]+\.[^\s\/?#]{2,}\S*$/.test(datos.website)) throw new Error('Revisa tu sitio web. Ejemplo: www.tuempresa.com');
     const whatsapp = (d.whatsapp || '').replace(/\D/g, '');
     if (whatsapp && !numero(whatsapp)) throw new Error('El WhatsApp debe tener 10 dígitos.');
     const opciones = { cuerpo: datos, extra: { Prefer: 'return=representation' } };
@@ -337,6 +344,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { filtro.q = ev.target.value; $('#lista').innerHTML = filtradas(); ponerFotos(); } });
 document.addEventListener('change', ev => {
+  if (ev.target.name === 'website') ev.target.value = web(ev.target.value);
   if (ev.target.id === 'fs') { filtro.sector = ev.target.value; $('#lista').innerHTML = filtradas(); ponerFotos(); return; }
   if (ev.target.id !== 'foto') return;
   const a = ev.target.files[0]; if (!a) return;
