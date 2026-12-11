@@ -144,6 +144,8 @@ function vistaEmpresa() {
   const nota = yo.revision?.note && s !== 'approved' ? `<p>${esc(yo.revision.note)}</p>` : '';
   return `<h1>Mi empresa</h1>${s ? `<div class="card">${chip(s)}${nota}${s === 'approved' ? '<p class="suave">Tu empresa aparece en el directorio.</p>' : s === 'submitted' ? '<p class="suave">Un administrador la revisará.</p>' : ''}</div>` : '<p class="suave">Llena tus datos, guarda y envía tu solicitud.</p>'}
   ${s === 'suspended' ? '' : `<form data-form="empresa" class="card">
+    <h2 style="margin-top:0">Foto o logo</h2><img class="ava g" id="previa" data-foto="${e.has_photo ? e.id : ''}" src="logo.png" alt="Tu foto"><label class="subir">📷 Elegir foto<input id="foto" class="oculto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <h2>Datos de la empresa</h2>
     ${campo('name', 'Nombre comercial', e.name, 'required minlength="2" maxlength="100"')}
     <label for="sector">Sector</label><select id="sector" name="sector">${SECTORES.map(x => `<option${x === e.sector ? ' selected' : ''}>${x}</option>`).join('')}</select>
     ${campo('state', 'Estado', e.state || 'Jalisco', 'required maxlength="60"')}
@@ -158,7 +160,6 @@ function vistaEmpresa() {
     ${campo('email', 'Correo de contacto', c.email, 'type="email" maxlength="80"')}
     <label class="casilla"><input type="checkbox" name="visible" ${c.visible ? 'checked' : ''}> <span>Mostrar mi contacto a los afiliados</span></label>
     <button>Guardar</button></form>`}
-  ${e.id && s !== 'suspended' ? `<div class="card"><h2 style="margin-top:0">Foto o logo</h2><img class="ava g" data-foto="${e.has_photo ? e.id : ''}" src="logo.png" alt="Tu foto"><label class="subir">📷 Subir foto<input id="foto" class="oculto" type="file" accept="image/jpeg,image/png,image/webp"></label></div>` : ''}
   ${['draft', 'changes_requested', 'rejected'].includes(s) ? '<button data-acc="enviar">Enviar solicitud de afiliación</button>' : ''}
   <button class="sec" data-acc="salir">Cerrar sesión</button><p class="suave" style="text-align:center">🔒 ${AVISO}</p>`;
 }
@@ -271,6 +272,7 @@ async function reducir(archivo) {
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', .85));
 }
 
+const fotoValida = a => /^image\/(jpeg|png|webp)$/.test(a.type) && a.size <= 5242880;
 const formularios = {
   async acceso(d) {
     const vuelta = encodeURIComponent(location.origin + location.pathname);
@@ -302,6 +304,11 @@ const formularios = {
       : await pedir('/rest/v1/companies', { metodo: 'POST', ...opciones });
     yo.empresa = e;
     await pedir('/rest/v1/company_contacts?on_conflict=company_id', { metodo: 'POST', extra: { Prefer: 'resolution=merge-duplicates' }, cuerpo: { company_id: e.id, contact_name: (d.contact_name || '').trim(), whatsapp, email: (d.email || '').trim(), visible: d.visible === 'on' } });
+    const f = $('#foto')?.files[0];
+    if (f) {
+      await pedir(`/storage/v1/object/fotos/${e.id}/foto.jpg`, { metodo: 'POST', archivo: await reducir(f), extra: { 'x-upsert': 'true', 'Content-Type': 'image/jpeg' } });
+      await pedir('/rest/v1/companies?id=eq.' + e.id, { metodo: 'PATCH', cuerpo: { has_photo: true } });
+    }
     await ir('empresa'); avisar('Guardado.');
   }
 };
@@ -348,12 +355,8 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'fs') { filtro.sector = ev.target.value; $('#lista').innerHTML = filtradas(); ponerFotos(); return; }
   if (ev.target.id !== 'foto') return;
   const a = ev.target.files[0]; if (!a) return;
-  intentar(async () => {
-    if (!/^image\/(jpeg|png|webp)$/.test(a.type) || a.size > 5242880) throw new Error('Usa una imagen JPG, PNG o WebP de hasta 5 MB.');
-    await pedir(`/storage/v1/object/fotos/${yo.empresa.id}/foto.jpg`, { metodo: 'POST', archivo: await reducir(a), extra: { 'x-upsert': 'true', 'Content-Type': 'image/jpeg' } });
-    await pedir('/rest/v1/companies?id=eq.' + yo.empresa.id, { metodo: 'PATCH', cuerpo: { has_photo: true } });
-    await ir('empresa'); avisar('Foto guardada.');
-  });
+  if (!fotoValida(a)) { ev.target.value = ''; return avisar('Usa una imagen JPG, PNG o WebP de hasta 5 MB.'); }
+  const img = $('#previa'); img.dataset.foto = ''; img.src = URL.createObjectURL(a);
 });
 
 async function arrancar() {
