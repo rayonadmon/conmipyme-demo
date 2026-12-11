@@ -179,6 +179,11 @@ function redes(e) {
 }
 const contactoDe = e => [].concat(e.company_contacts || [])[0] || {};
 
+// «Empresa | Persona», sin repetir si son el mismo nombre
+function titulo(e) {
+  const p = String(contactoDe(e).contact_name || '').trim();
+  return esc(e.name) + (p && p.toLowerCase() !== e.name.trim().toLowerCase() ? ` | ${esc(p)}` : '');
+}
 function numero(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? '52' + d : d.length >= 12 && d.length <= 13 ? d : ''; }
 function botonWa(e) {
   const n = numero(contactoDe(e).whatsapp);
@@ -190,6 +195,9 @@ function botonWa(e) {
 function enlace(v, base) {
   v = String(v || '').trim(); if (!v) return '';
   if (/^https:\/\//i.test(v)) return v;
+  // Ligas pegadas sin https:// (instagram.com/usuario)
+  if (/^http:\/\//i.test(v)) return v.replace(/^http/i, 'https');
+  if (/^([\w-]+\.)+[a-z]{2,}\/\S*$/i.test(v)) return 'https://' + v;
   v = v.replace(/^@/, '');
   return /^[\w.-]+$/.test(v) && base ? base + v : '';
 }
@@ -199,17 +207,17 @@ function miWa(e) {
   const c = contactoDe(e);
   return `<p class="suave sin-wa">${numero(c.whatsapp) && c.visible ? '✅ Es tu empresa: los demás ven tu botón de WhatsApp.' : 'Es tu empresa. Para que te escriban, agrega tu WhatsApp y marca «Mostrar mi contacto».'}</p>`;
 }
-const tarjeta = e => `<div class="card empresa"><button class="abrir" data-ver="${e.id}">${foto(e)}<span><b>${esc(e.name)}</b><br><span class="suave">${esc(e.sector)} · ${esc(e.municipality)}</span><br>${esc(e.summary)}</span></button>${redes(e)}${botonWa(e)}${miWa(e)}</div>`;
+const tarjeta = e => `<div class="card empresa"><button class="abrir" data-ver="${e.id}">${foto(e)}<span><b>${titulo(e)}</b><br><span class="suave">${esc(e.sector)} · ${esc(e.municipality)}</span><br>${esc(e.summary)}</span></button>${redes(e)}${botonWa(e)}${miWa(e)}</div>`;
 function filtradas() {
   const q = filtro.q.toLowerCase();
-  const r = lista.filter(e => (!filtro.sector || e.sector === filtro.sector) && [e.name, e.summary, e.services, e.sector, e.municipality].join(' ').toLowerCase().includes(q));
+  const r = lista.filter(e => (!filtro.sector || e.sector === filtro.sector) && [e.name, contactoDe(e).contact_name, e.summary, e.services, e.sector, e.municipality].join(' ').toLowerCase().includes(q));
   return r.map(tarjeta).join('') || '<div class="card vacio"><span>🔎</span>No hay empresas todavía.</div>';
 }
 function vistaDirectorio() {
   if (!activo() && !yo.staff) return '<h1>Directorio</h1><div class="card vacio"><span>🔒</span>Se abre cuando tu afiliación esté aprobada.</div>';
   if (ficha) {
     const e = lista.find(x => x.id === ficha), c = contactoDe(e);
-    return `<button class="sec" data-ver="">← Volver</button><div class="card">${foto(e).replace('class="ava"', 'class="ava g"')}<h1>${esc(e.name)}</h1><p class="suave">${esc(e.sector)} · ${esc(e.municipality)}, ${esc(e.state)}</p><p>${esc(e.summary)}</p><p>${esc(e.services)}</p>
+    return `<button class="sec" data-ver="">← Volver</button><div class="card">${foto(e).replace('class="ava"', 'class="ava g"')}<h1>${titulo(e)}</h1><p class="suave">${esc(e.sector)} · ${esc(e.municipality)}, ${esc(e.state)}</p><p>${esc(e.summary)}</p><p>${esc(e.services)}</p>
       ${c.contact_name ? `<p>👤 ${esc(c.contact_name)}</p>` : ''}${c.email ? `<p>✉️ ${esc(c.email)}</p>` : ''}
       ${redes(e)}${botonWa(e)}${miWa(e)}</div>`;
   }
